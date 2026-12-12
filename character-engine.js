@@ -87,7 +87,21 @@ function updateRig(s,now){
  s.eyeBaseline=s.eyes.map(e=>[e,e.quaternion.clone()]);
  const elapsed=(now-s.started)/1000;
  const pulse=elapsed>=0&&elapsed<1.2?Math.sin(Math.PI*elapsed/1.2):0;
- if(!reduced.matches){const blink=((now/1000+ids.indexOf(s.id)*.71)%4.4);if(blink<.16)morph(s,'Blink',Math.sin(Math.PI*blink/.16));}
+ // Gentle, independently timed blinks. Preserve authored sleep/expression poses.
+ const canBlink=!reduced.matches&&s.current?.getClip().name!=='Sleep'&&!s.gesture&&!(pulse>.15&&['pet','tickle','play','surprise'].includes(s.kind));
+ if(!canBlink){s.blinkStart=null;s.nextBlink=now+2200;}
+ else{
+  if(s.nextBlink==null)s.nextBlink=now+1800+Math.random()*3500;
+  if(s.blinkStart==null&&now>=s.nextBlink)s.blinkStart=now;
+  if(s.blinkStart!=null){
+   const ms=now-s.blinkStart;
+   const smooth=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
+   const amount=ms<85?smooth(ms/85):ms<105?1:1-smooth((ms-105)/145);
+   // Limit deformation until the model's full-closure shape is visually verified.
+   if(ms<250)morph(s,'Blink',.42*amount);
+   else{s.blinkStart=null;s.nextBlink=now+3500+Math.random()*4000;}
+  }
+ }
  if(s.kind==='feed'){morph(s,'MouthOpen',pulse*.85);morph(s,'Smile',pulse*.6);}
  if(s.kind==='surprise')morph(s,'MouthOpen',pulse);
  if(s.kind==='pet'||s.kind==='tickle'||s.kind==='play'){morph(s,'Smile',pulse*.8);morph(s,'HappySquint',pulse*.75);}
@@ -101,7 +115,7 @@ function render(now){
  try{
  let active=false;const t=clock.getElapsedTime();
  for(const s of stages.values()){
-  if(!s.visible){s.lastTick=0;continue;}const w=s.host.clientWidth,h=s.host.clientHeight;if(!w||!h)continue;
+  if(!s.visible){s.lastTick=0;s.blinkStart=null;s.nextBlink=null;continue;}const w=s.host.clientWidth,h=s.host.clientHeight;if(!w||!h)continue;
   const ratio=Math.min(devicePixelRatio||1,innerWidth<700?1.35:1.75);
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
   if(s.canvas.width!==pw||s.canvas.height!==ph){s.canvas.width=pw;s.canvas.height=ph;}
