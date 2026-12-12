@@ -88,14 +88,18 @@ function playClip(s,name){
  next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
  next.setLoop(name==='Idle'?THREE.LoopRepeat:THREE.LoopOnce,name==='Idle'?Infinity:1);
  next.clampWhenFinished=name!=='Idle';next.play();
- if(prev&&prev!==next)prev.crossFadeTo(next,.22,false);
+ if(prev&&prev!==next){prev.crossFadeTo(next,.22,false);}
  s.current=next;return true;
 }
 function morph(s,name,value){for(const m of s.morphs){const index=m.morphTargetDictionary[name];if(index!==undefined)m.morphTargetInfluences[index]=Math.max(m.morphTargetInfluences[index]||0,value);}}
 function updateRig(s,now){
  const dt=s.lastTick?Math.min(.05,Math.max(0,(now-s.lastTick)/1000)):0;s.lastTick=now;
  // Mixer owns baseline bone/morph values. Add procedural expressions after each update.
+ if(s.morphBaseline)for(const [mesh,values] of s.morphBaseline)mesh.morphTargetInfluences.splice(0,values.length,...values);
+ if(s.eyeBaseline)for(const [eye,q] of s.eyeBaseline)eye.quaternion.copy(q);
  s.mixer.update(reduced.matches?0:dt);
+ s.morphBaseline=s.morphs.map(m=>[m,m.morphTargetInfluences.slice()]);
+ s.eyeBaseline=s.eyes.map(e=>[e,e.quaternion.clone()]);
  const elapsed=(now-s.started)/1000;
  const pulse=elapsed>=0&&elapsed<1.2?Math.sin(Math.PI*elapsed/1.2):0;
  if(!reduced.matches){const blink=((now/1000+ids.indexOf(s.id)*.71)%4.4);if(blink<.16)morph(s,'Blink',Math.sin(Math.PI*blink/.16));}
