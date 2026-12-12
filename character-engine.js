@@ -85,10 +85,11 @@ function playClip(s,name){
  const next=s.actions?.get(name);if(!next)return false;
  if(s.current===next&&name==='Idle')return true;
  const prev=s.current;
- next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
+ next.reset().stopFading().stopWarping().setEffectiveTimeScale(1).setEffectiveWeight(1);
  next.setLoop(name==='Idle'?THREE.LoopRepeat:THREE.LoopOnce,name==='Idle'?Infinity:1);
  next.clampWhenFinished=name!=='Idle';next.play();
  if(prev&&prev!==next){prev.crossFadeTo(next,.22,false);}
+ for(const action of s.actions.values()){if(action!==next&&action!==prev)action.stop();}
  s.current=next;return true;
 }
 function morph(s,name,value){for(const m of s.morphs){const index=m.morphTargetDictionary[name];if(index!==undefined)m.morphTargetInfluences[index]=Math.max(m.morphTargetInfluences[index]||0,value);}}
@@ -121,7 +122,7 @@ function render(now){
   const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
   if(s.canvas.width!==pw||s.canvas.height!==ph){s.canvas.width=pw;s.canvas.height=ph;}
   s.camera.aspect=w/h;s.camera.updateProjectionMatrix();
-  if(s.mixer){updateRig(s,now);active=active||!reduced.matches||!!s.gesture;}else{
+  if(s.mixer){updateRig(s,now);active=active||!reduced.matches||!!s.gesture||(s.started>0&&now-s.started<1250);}else{
   let jump=0,squash=0,twist=0;
   const elapsed=(now-s.started)/700;
   if(!reduced.matches&&s.started&&elapsed<1){const e=Math.sin(Math.PI*elapsed);jump=.15*e;squash=.06*e;twist=s.kind==='dance'?.22*Math.sin(elapsed*Math.PI*4):.12*e;active=true;}
